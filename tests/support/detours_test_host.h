@@ -33,7 +33,10 @@ struct DetourState
 	bool config = true;
 	bool failShutdownCreation = false;
 	bool failInitCreation = false;
- bool failInitEnable = false;
+	bool failInitEnable = false;
+	bool failShutdownEnable = false;
+	bool failInitRestore = false;
+	bool failShutdownDestroy = false;
 	bool engine = true;
 	bool initResult = true;
 	bool validAddress = true;
@@ -206,22 +209,27 @@ struct CDetour
 {
 	std::string name;
 	bool patched = false;
-	void EnableDetour()
+	bool IsEnabled() const { return patched; }
+	bool EnableDetour()
 	{
 		#ifndef TEST_REAL_INIT_CALLSITE
   Require(detourState.creates >= 2 && detourState.live == 2, "complete pair created before any enable");
 #endif
 		Require(!patched, "no duplicate enable");
+		if (name == "shutdown" && detourState.failShutdownEnable) { return false; }
 		patched = true;
 		++detourState.enables;
 		detourState.events.push_back("enable-" + name);
+		return true;
 	}
-	void Destroy()
+	bool Destroy()
 	{
+		if (name == "shutdown" && patched && detourState.failShutdownDestroy) { return false; }
 		++detourState.destroys;
 		--detourState.live;
 		detourState.events.push_back("destroy-" + name);
-		delete this; // Like CDetour, does not clear the caller's trampoline slot.
+		delete this;
+		return true;
 	}
 };
 struct CDetourManager
@@ -261,8 +269,13 @@ class InitCallSite {
 public:
  static uintptr_t DecodeTarget(const unsigned char*){Require(false,"unidentified host must reject before decoding any engine call");return 0;}
  bool Prepare(void*,void*,void* callback){void* unused=nullptr;patch=CDetourManager::CreateDetour(callback,&unused,&initExportSymbol);return patch!=nullptr;}
- bool Enable(){if(detourState.failInitEnable)return false;patch->EnableDetour();return true;}
- bool Restore(){return true;}
+ bool Enable(){return !detourState.failInitEnable && patch->EnableDetour();}
+ bool Restore(){
+  if(!patch || !patch->patched)return true;
+  if(detourState.failInitRestore)return false;
+  patch->patched=false;
+  return true;
+ }
  void Reset(){if(patch){patch->Destroy();patch=nullptr;}}
  bool IsInstalled()const{return patch && patch->patched;}
 };

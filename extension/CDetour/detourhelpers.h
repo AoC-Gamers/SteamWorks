@@ -32,22 +32,17 @@
 #ifndef _INCLUDE_SOURCEMOD_DETOURHELPERS_H_
 #define _INCLUDE_SOURCEMOD_DETOURHELPERS_H_
 
+#include <cstdint>
+#include <cstring>
+
 #if defined PLATFORM_POSIX
 #include <sys/mman.h>
-#ifndef PAGE_SIZE
-#define	PAGE_SIZE	4096
-#endif
-#define ALIGN(ar) ((long)ar & ~(PAGE_SIZE-1))
-#define	PAGE_EXECUTE_READWRITE	PROT_READ|PROT_WRITE|PROT_EXEC
+#include <unistd.h>
 #endif
 
 struct patch_t
 {
-	patch_t()
-	{
-		patch[0] = 0;
-		bytes = 0;
-	}
+	patch_t() : patch{}, bytes(0) {}
 	unsigned char patch[20];
 	size_t bytes;
 };
@@ -66,50 +61,35 @@ inline bool SaveRestorePatch(const unsigned char *address, size_t bytes, patch_t
 	return true;
 }
 
-inline void ProtectMemory(void *addr, int length, int prot)
+inline bool ApplyPatch(void *address, const patch_t &patch)
 {
+	if (address == nullptr || patch.bytes == 0 || patch.bytes > sizeof(patch.patch))
+	{
+		return false;
+	}
+
 #if defined PLATFORM_POSIX
-	(void)length; // POSIX changes protection for the containing page below.
-	void *addr2 = (void *)ALIGN(addr);
-	mprotect(addr2, sysconf(_SC_PAGESIZE), prot);
+	const long pageSize = sysconf(_SC_PAGESIZE);
+	if (pageSize <= 0) { return false; }
+	const uintptr_t begin = reinterpret_cast<uintptr_t>(address);
+	const size_t offset = begin % static_cast<size_t>(pageSize);
+	void *page = reinterpret_cast<void *>(begin - offset);
+	if (mprotect(page, offset + patch.bytes, PROT_READ | PROT_WRITE | PROT_EXEC) != 0)
+	{
+		return false;
+	}
 #elif defined PLATFORM_WINDOWS
-	DWORD old_prot;
-	VirtualProtect(addr, length, prot, &old_prot);
+	DWORD previousProtection;
+	if (!VirtualProtect(address, patch.bytes, PAGE_EXECUTE_READWRITE, &previousProtection))
+	{
+		return false;
+	}
+#else
+	return false;
 #endif
-}
 
-inline void SetMemPatchable(void *address, size_t size)
-{
-	ProtectMemory(address, (int)size, PAGE_EXECUTE_READWRITE);
-}
-
-inline void DoGatePatch(unsigned char *target, void *callback)
-{
-	SetMemPatchable(target, 20);
-
-	target[0] = 0xFF;	/* JMP */
-	target[1] = 0x25;	/* MEM32 */
-	*(void **)(&target[2]) = callback;
-}
-
-inline void ApplyPatch(void *address, int offset, const patch_t *patch, patch_t *restore)
-{
-	ProtectMemory(address, 20, PAGE_EXECUTE_READWRITE);
-
-	unsigned char *addr = (unsigned char *)address + offset;
-	if (restore)
-	{
-		for (size_t i=0; i<patch->bytes; i++)
-		{
-			restore->patch[i] = addr[i];
-		}
-		restore->bytes = patch->bytes;
-	}
-
-	for (size_t i=0; i<patch->bytes; i++)
-	{
-		addr[i] = patch->patch[i];
-	}
+	std::memcpy(address, patch.patch, patch.bytes);
+	return true;
 }
 
 #endif //_INCLUDE_SOURCEMOD_DETOURHELPERS_H_

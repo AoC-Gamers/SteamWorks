@@ -77,7 +77,6 @@ CDetour *CDetourManager::CreateDetour(void *callbackfunction, void **trampoline,
 
 CDetour::CDetour(void *callbackfunction, void **trampoline, const char *signame)
 {
-	enabled = false;
 	detoured = false;
 	detour_address = NULL;
 	detour_trampoline = NULL;
@@ -91,7 +90,6 @@ CDetour::CDetour(void *callbackfunction, void **trampoline, const char *signame)
 
 CDetour::CDetour(void *callbackfunction, void **trampoline, void *pAddress)
 {
-	enabled = false;
 	detoured = false;
 	detour_address = NULL;
 	detour_trampoline = NULL;
@@ -108,26 +106,19 @@ bool CDetour::Init(ISourcePawnEngine *spengine, IGameConfig *gameconf)
 	this->spengine = spengine;
 	this->gameconf = gameconf;
 
-	if (!CreateDetour())
-	{
-		enabled = false;
-		return enabled;
-	}
-
-	enabled = true;
-
-	return enabled;
+	return CreateDetour();
 }
 
-void CDetour::Destroy()
+bool CDetour::Destroy()
 {
-	DeleteDetour();
+	if (!DeleteDetour()) { return false; }
 	delete this;
+	return true;
 }
 
-bool CDetour::IsEnabled()
+bool CDetour::IsEnabled() const
 {
-	return enabled;
+	return detoured && std::memcmp(detour_address, installed_patch.patch, installed_patch.bytes) == 0;
 }
 
 bool CDetour::CreateDetour()
@@ -148,9 +139,16 @@ bool CDetour::CreateDetour()
 		return false;
 	}
 
-	const int restore_bytes = copy_bytes((unsigned char *)detour_address, NULL, OP_JMP_SIZE+1);
+	static_assert(sizeof(void*) == 4, "SteamWorks detours require an x86 build");
+	installed_patch.bytes = 2 + sizeof(detour_callback);
+	installed_patch.patch[0] = 0xFF;
+	installed_patch.patch[1] = 0x25;
+	const auto callbackSlot = &detour_callback;
+	std::memcpy(installed_patch.patch + 2, &callbackSlot, sizeof(callbackSlot));
+
+	const int restore_bytes = copy_bytes((unsigned char *)detour_address, NULL, installed_patch.bytes);
 	/* Reject failed/oversized decoding before copying into the fixed backup. */
-	if (restore_bytes <= 0 || !SaveRestorePatch((unsigned char *)detour_address,
+	if (restore_bytes < static_cast<int>(installed_patch.bytes) || !SaveRestorePatch((unsigned char *)detour_address,
 		static_cast<size_t>(restore_bytes), detour_restore))
 	{
 		g_pSM->LogError(myself, "Detour restore bytes exceed backup capacity or decoding failed - Disabling detour");
@@ -181,6 +179,7 @@ jit_rewind:
 	{
 		CodeSize = wr.get_outputpos();
 		wr.outbase = (jitcode_t)spengine->AllocatePageMemory(CodeSize);
+		if (wr.outbase == nullptr) { return false; }
 		spengine->SetReadWrite(wr.outbase);
 		wr.outptr = wr.outbase;
 		detour_trampoline = wr.outbase;
@@ -194,36 +193,36 @@ jit_rewind:
 	return true;
 }
 
-void CDetour::DeleteDetour()
+bool CDetour::DeleteDetour()
 {
-	if (detoured)
-	{
-		DisableDetour();
-	}
-
+	if (!DisableDetour()) { return false; }
 	if (detour_trampoline)
 	{
-		/* Free the allocated trampoline memory */
 		spengine->FreePageMemory(detour_trampoline);
-		detour_trampoline = NULL;
+		detour_trampoline = nullptr;
+		*trampoline = nullptr;
 	}
+	return true;
 }
 
-void CDetour::EnableDetour()
+bool CDetour::EnableDetour()
 {
-	if (!detoured)
-	{
-		DoGatePatch((unsigned char *)detour_address, &detour_callback);
-		detoured = true;
-	}
+	if (detoured) { return IsEnabled(); }
+	if (std::memcmp(detour_address, detour_restore.patch, detour_restore.bytes) != 0 ||
+		!ApplyPatch(detour_address, installed_patch)) { return false; }
+	detoured = true;
+	return true;
 }
 
-void CDetour::DisableDetour()
+bool CDetour::DisableDetour()
 {
-	if (detoured)
-	{
-		/* Remove the patch */
-		ApplyPatch(detour_address, 0, &detour_restore, NULL);
-		detoured = false;
-	}
+	if (!detoured) { return true; }
+	if (!IsEnabled()) { return false; }
+
+	// Restore the bytes this detour wrote. The rest of the backup is for the trampoline.
+	patch_t restore = detour_restore;
+	restore.bytes = installed_patch.bytes;
+	if (!ApplyPatch(detour_address, restore)) { return false; }
+	detoured = false;
+	return true;
 }

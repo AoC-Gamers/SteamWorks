@@ -52,7 +52,8 @@ template<class T,class M>auto Bind(T* target,M method) { return [target,method](
 #define SH_CALL(target,method) Bind(target,method)
 struct HookServer {
  int logons=0,restarts=0;bool restart=true;std::function<void()> action;
- void LogOn(const char*) { ++logons; }
+ std::string lastToken;
+ void LogOn(const char* token) { ++logons;lastToken=token; }
  bool WasRestartRequested() { ++restarts;if(action)action();return restart; }
 };
 struct HookGC {
@@ -79,13 +80,31 @@ struct IForward {
  int GetFunctionCount() { return consumers; }
  int PushCell(cell_t value) { if(++pushes==failPushAt)return 4;cells.push_back(value);return 0; }
  int PushArray(cell_t* data,unsigned int count,int flags) { if(++pushes==failPushAt)return 4;array.assign(data,data+count);arrayFlags=flags;return 0; }
- void Cancel() {++cancels;cells.clear();}
+ void Cancel() {++cancels;cells.clear();copyBackBuffer=nullptr;}
  std::vector<unsigned char> bytes;int stringFlags=0,stringCopyback=-1;
- void PushStringEx(char* data,size_t size,int flags,int copyback) {
+ char* copyBackBuffer=nullptr;
+ size_t copyBackSize=0;
+ std::string copyBackValue;
+ int executeError=SP_ERROR_NONE;
+ bool hasSuccessfulReceiver=true;
+ int PushStringEx(char* data,size_t size,int flags,int copyback) {
+  if(++pushes==failPushAt)return 4;
   bytes.assign(reinterpret_cast<unsigned char*>(data),reinterpret_cast<unsigned char*>(data)+size);
   stringFlags=flags;stringCopyback=copyback;
+  if(copyback&SM_PARAM_COPYBACK){copyBackBuffer=data;copyBackSize=size;}
+  return SP_ERROR_NONE;
  }
- int Execute(cell_t* output) { ++executions;auto run=action;if(run)run();if(output)*output=result;return 0; }
+ int Execute(cell_t* output) {
+  ++executions;
+  if(copyBackBuffer) {
+   std::snprintf(copyBackBuffer,copyBackSize,"%s",copyBackValue.c_str());
+   copyBackBuffer=nullptr;
+  }
+  auto run=action;
+  if(run)run();
+  if(output && hasSuccessfulReceiver && executeError==SP_ERROR_NONE)*output=result;
+  return executeError;
+ }
 };
 struct ForwardSystem {
  std::map<std::string,IForward*> owned;
@@ -258,6 +277,28 @@ int main() {
   token->action=[&]{gs.Stop();gs.Start();};int logons=server2.logons;gs.LogOnAnonymous();
   Check(server2.logons==logons,"stop/restart during token forward cannot call even same-address replacement generation");token->action={};
   token->consumers=0;gs.LogOnAnonymous();Check(meta==MRES_IGNORED,"zero token consumers preserve original LogOnAnonymous");token->consumers=1;
+  gs.LogOnAnonymous();
+  Check(meta==MRES_IGNORED && server2.logons==logons,"an empty token preserves original LogOnAnonymous");
+  token->copyBackValue="fixture-token";
+  for(int failingPush : {1,2}) {
+   token->failPushAt=token->pushes+failingPush;
+   const int cancels=token->cancels,executions=token->executions;
+   gs.LogOnAnonymous();
+   Check(meta==MRES_IGNORED && server2.logons==logons && token->cancels==cancels+1 &&
+         token->executions==executions,"either token parameter failure cancels the forward and preserves anonymous login");
+  }
+  token->failPushAt=0;
+  token->executeError=4;
+  gs.LogOnAnonymous();
+  Check(meta==MRES_IGNORED && server2.logons==logons,"token dispatch error preserves anonymous login despite nonempty test copyback");
+  token->executeError=SP_ERROR_NONE;
+  token->hasSuccessfulReceiver=false;
+  gs.LogOnAnonymous();
+  Check(meta==MRES_IGNORED && server2.logons==logons,"dispatch without a successful receiver preserves anonymous login");
+  token->hasSuccessfulReceiver=true;
+  gs.LogOnAnonymous();
+  Check(meta==MRES_SUPERCEDE && server2.logons==logons+1 && server2.lastToken==token->copyBackValue,
+        "successful nonempty token replaces anonymous login exactly once");
   auto* restart=forwards->owned["SteamWorks_RestartRequested"];restart->result=Pl_Handled;
   Check(gs.WasRestartRequested() && meta==MRES_SUPERCEDE,"restart forward result convention preserved");
   auto* send=forwards->owned["SteamWorks_GCSendMessage"];

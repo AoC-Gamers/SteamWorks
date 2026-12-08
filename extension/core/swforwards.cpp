@@ -98,6 +98,7 @@ void SteamWorksForwards::OnGSClientApprove(GSClientApprove_t *pApprove)
 void SteamWorksForwards::OnValidateTicket(ValidateAuthTicketResponse_t *pTicket)
 {
 	steamworks::debug::Log(steamworks::debug::Auth, "validation_callback", "source=ValidateAuthTicketResponse result=%d", static_cast<int>(pTicket->m_eAuthSessionResponse));
+	if (pTicket->m_eAuthSessionResponse != k_EAuthSessionResponseOK) { return; }
 	this->NotifyPawnValidateClient(pTicket->m_OwnerSteamID.GetAccountID(), pTicket->m_SteamID.GetAccountID());
 }
 

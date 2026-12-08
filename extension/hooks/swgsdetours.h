@@ -28,9 +28,9 @@ class SteamWorksGSDetours
 public:
 	SteamWorksGSDetours();
 	~SteamWorksGSDetours();
-	void Shutdown();
+	bool Shutdown();
 	const char* Diagnostic() const { return m_diagnostic; }
-	bool IsInstalled() const { return m_initCall.IsInstalled() && m_pShutdownDetour != nullptr; }
+	bool IsInstalled() const { return m_initCall.IsInstalled() && m_pShutdownDetour && m_pShutdownDetour->IsEnabled(); }
 	SteamWorksGSDetours(const SteamWorksGSDetours&) = delete;
 	SteamWorksGSDetours& operator=(const SteamWorksGSDetours&) = delete;
 

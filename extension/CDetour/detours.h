@@ -148,15 +148,15 @@ class CDetour
 {
 public:
 
-	bool IsEnabled();
+	bool IsEnabled() const;
 
 	/**
 	 * These would be somewhat self-explanatory I hope
 	 */
-	void EnableDetour();
-	void DisableDetour();
+	bool EnableDetour();
+	bool DisableDetour();
 
-	void Destroy();
+	bool Destroy();
 
 	friend class CDetourManager;
 
@@ -169,12 +169,12 @@ private:
 
 	/* These create/delete the allocated memory */
 	bool CreateDetour();
-	void DeleteDetour();
+	bool DeleteDetour();
 
-	bool enabled;
 	bool detoured;
 
 	patch_t detour_restore;
+	patch_t installed_patch;
 	/* Address of the detoured function */
 	void *detour_address;
 	/* Address of the allocated trampoline function */

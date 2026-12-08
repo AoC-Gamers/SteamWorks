@@ -7,7 +7,7 @@ static_assert(!std::is_copy_assignable<SteamWorksGSDetours>::value, "Detour owne
 int main()
 {
 	int scenarios = 0;
- for (int scenario=0; scenario<15; ++scenario) {
+ for (int scenario=0; scenario<16; ++scenario) {
   ResetFixture();
   if(scenario==1)detourState.failShutdownCreation=true;
   if(scenario==2)detourState.failInitCreation=true;
@@ -23,11 +23,12 @@ int main()
   if(scenario==12){detourState.shutdownSignature=true;detourState.initSignature=true;detourState.library=false;}
   if(scenario==13){detourState.shutdownExport=false;detourState.initExport=false;}
   if(scenario==14)detourState.failInitEnable=true;
+  if(scenario==15)detourState.failShutdownEnable=true;
   bool success=scenario==0 || (scenario>=9 && scenario<=11);
   {
    SteamWorksGSDetours owner;
    Require(owner.IsInstalled()==success,"readiness requires complete verified pair");
-   Require(detourState.enables==(success?2:0),"no partially enabled pair");
+   Require(detourState.enables==(success?2:scenario==15?1:0),"shutdown activation failure rolls back the installed init observer");
    const size_t expectedErrors = success ? 0u : (scenario == 8 || scenario == 13 ? 2u : 1u);
    Require(detourState.errors.size() == expectedErrors, "diagnostic for each failed binding");
    if (scenario == 13) {
@@ -36,12 +37,16 @@ int main()
     Require(detourState.console[0].find("SteamInternal_GameServer_Init") != std::string::npos, "init export named");
     Require(detourState.console[1].find("SteamGameServer_Shutdown") != std::string::npos, "shutdown export named");
    }
+   if (scenario == 15) {
+    Require(std::string(owner.Diagnostic()).find("SteamGameServer_Shutdown") != std::string::npos,
+            "failed shutdown activation names the affected export");
+   }
    Require(detourState.live==(success?2:0),"partial failure rolls back patches");
    if(scenario==7)Require(detourState.libraryOpens==0,"missing resolver stops before opening module");
    if(scenario==8)Require(detourState.creates==0,"unverified address rejected before creating patch");
    if(scenario==9)Require(detourState.exportReads==2,"gamedata signatures cannot bypass approved exports");
    if(success)Require(detourState.libraryCloses==0,"owned module retained while trampoline is live");
-   owner.Shutdown();
+   Require(owner.Shutdown(),"safe shutdown succeeds");
    Require(!owner.IsInstalled() && detourState.live==0,"shutdown clears pair and readiness");
    Require(SteamAPIShutdown_Actual==nullptr && SteamGameServer_InitLegacyDetour_Actual==nullptr,"no stale trampoline pointers");
    Require(detourState.libraryCloses==((scenario!=7 && detourState.library)?1:0),"owned module reference balanced");
@@ -50,6 +55,31 @@ int main()
   }
   ++scenarios;
  }
+
+	ResetFixture();
+	{
+		SteamWorksGSDetours owner;
+		detourState.failInitRestore = true;
+		Require(!owner.Shutdown() && owner.IsInstalled(), "init restore failure leaves both active lifecycle hooks intact");
+		Require(SteamAPIShutdown_Actual && SteamGameServer_InitLegacyDetour_Actual && detourState.libraryCloses == 0,
+		        "init restore failure retains original call targets and owned library");
+		detourState.failInitRestore = false;
+		Require(owner.Shutdown() && detourState.libraryCloses == 1, "retry restores both hooks before closing library");
+	}
+	++scenarios;
+
+	ResetFixture();
+	{
+		SteamWorksGSDetours owner;
+		detourState.failShutdownDestroy = true;
+		Require(!owner.Shutdown() && !owner.IsInstalled(), "shutdown restore failure after init removal rejects pair readiness");
+		Require(detourState.live == 1 && SteamAPIShutdown_Actual && detourState.libraryCloses == 0,
+		        "failed shutdown removal retains its trampoline and owned library");
+		detourState.failShutdownDestroy = false;
+		Require(owner.Shutdown() && !SteamAPIShutdown_Actual && detourState.live == 0 && detourState.libraryCloses == 1,
+		        "retry releases shutdown trampoline and library after restoration");
+	}
+	++scenarios;
 
 	ResetFixture();
 	detourState.failInitCreation = true;

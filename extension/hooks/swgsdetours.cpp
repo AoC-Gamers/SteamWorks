@@ -20,22 +20,9 @@
 #include "../core/swlifecycleprofile.h"
 
 #include <cstdio>
+#include <cstdlib>
 
 static_assert(sizeof(uint32) == 4 && sizeof(uint16) == 2 && sizeof(EServerMode) == 4, "Lifecycle argument widths must match the validated i386 ABI");
-
-namespace {
-
-void DestroyDetour(CDetour*& detour)
-{
-	if (detour == nullptr) {
-		return;
-	}
-
-	detour->Destroy();
-	detour = nullptr;
-}
-
-}  // namespace
 
 void SteamWorksGSDetours::ReportLifecycleBindingFailure(const char* key, const char* reason)
 {
@@ -138,21 +125,37 @@ SteamWorksGSDetours::SteamWorksGSDetours()
 		return;
 	}
 	// Shared SDK init entry belongs to its existing consumers, e.g. SourceTVSupport.
-	m_pShutdownDetour->EnableDetour();
+	if (!m_pShutdownDetour->EnableDetour()) {
+		ReportLifecycleBindingFailure(steamworks::LifecycleShutdownSymbol, "could not enable detour");
+		Shutdown();
+		return;
+	}
 	g_pSM->LogMessage(myself, "Steam lifecycle profile installed: %s", profileId);
 }
 
 SteamWorksGSDetours::~SteamWorksGSDetours()
 {
-	Shutdown();
+	if (!Shutdown()) {
+		// SourceMod cannot veto unload here. A live hook must not call an unmapped extension.
+		g_pSM->LogError(myself, "Cannot unload SteamWorks while a lifecycle hook may still call the extension");
+		std::abort();
+	}
 }
 
-void SteamWorksGSDetours::Shutdown()
+bool SteamWorksGSDetours::Shutdown()
 {
-	if (!m_initCall.Restore()) { g_pSM->LogError(myself, "Steam init call ownership changed; refusing to overwrite foreign patch"); }
+	if (!m_initCall.Restore()) {
+		ReportLifecycleBindingFailure(steamworks::LifecycleInitSymbol, "could not restore the observed call; retaining hook resources");
+		return false;
+	}
 	m_initCall.Reset();
 	SteamGameServer_InitLegacyDetour_Actual = nullptr;
-	DestroyDetour(m_pShutdownDetour);
+	if (m_pShutdownDetour && !m_pShutdownDetour->Destroy()) {
+		ReportLifecycleBindingFailure(steamworks::LifecycleShutdownSymbol, "could not remove detour; retaining hook resources");
+		return false;
+	}
+	m_pShutdownDetour = nullptr;
 	SteamAPIShutdown_Actual = nullptr;
 	if (m_library != nullptr) { m_library->CloseLibrary(); m_library = nullptr; }
+	return true;
 }

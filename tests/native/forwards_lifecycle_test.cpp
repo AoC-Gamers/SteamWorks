@@ -49,5 +49,23 @@ int main() {
   Check(modern->executions==modernCalls && steamCallbacks.callbacks.size()==6,"stop/restart inside legacy forward cannot deliver old event to new generation");legacy->action={};
  }
  Check(steamCallbacks.callbacks.empty() && forwards->owned.empty(),"destruction unregisters before destroying owned forwards");
+ {
+  SteamWorksForwards owner;
+  auto* legacy=forwards->owned["SW_OnValidateClient"];
+  auto* modern=forwards->owned["SteamWorks_OnValidateClient"];
+  ValidateAuthTicketResponse_t ticket={};
+  ticket.m_OwnerSteamID=CSteamID(5,k_EUniversePublic,k_EAccountTypeIndividual);
+  ticket.m_SteamID=CSteamID(7,k_EUniversePublic,k_EAccountTypeIndividual);
+  ticket.m_eAuthSessionResponse=k_EAuthSessionResponseOK;
+  DeliverCallback(ticket);
+  Check(legacy->executions==1 && modern->executions==1,"Steam ticket approval dispatches both validation forwards");
+  Check(legacy->cells==std::vector<cell_t>{5,7} && modern->cells==legacy->cells,"ticket callback preserves owner/client argument order");
+  for (auto response : {k_EAuthSessionResponseAuthTicketCanceled, k_EAuthSessionResponseAuthTicketInvalid,
+                        k_EAuthSessionResponseNoLicenseOrExpired}) {
+   ticket.m_eAuthSessionResponse=response;
+   DeliverCallback(ticket);
+   Check(legacy->executions==1 && modern->executions==1,"non-OK ticket response cannot dispatch a validation forward");
+  }
+ }
  std::printf("PASS: %d global callback lifecycle checks (production forwards, real SDK subscriptions, simulated services)\n",checks);
 }
