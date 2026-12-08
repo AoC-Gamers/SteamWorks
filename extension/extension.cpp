@@ -37,7 +37,7 @@ bool SteamWorks::SDK_OnLoad(char* error, size_t maxlength, bool late)
 	
 	pGSDetours = new SteamWorksGSDetours;
 	if (!pGSDetours->IsInstalled()) {
-		std::snprintf(error, maxlength, "Steam runtime lifecycle detours unavailable; see error log");
+		std::snprintf(error, maxlength, "%s", pGSDetours->Diagnostic());
 		SDK_OnUnload();
 		return false;
 	}

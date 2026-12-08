@@ -25,7 +25,11 @@ COMPONENT(SteamWorksHTTPNatives);
 COMPONENT(SteamWorksSSNatives);
 struct SteamWorksStats:Component { SteamWorksStats():Component("SteamWorksStats"){} bool IsReady() const { return !failStats; } };
 COMPONENT(SteamWorksGCNatives);
-struct SteamWorksGSDetours:Component { SteamWorksGSDetours():Component("SteamWorksGSDetours"){} bool IsInstalled() const { return !failDetours; } };
+struct SteamWorksGSDetours:Component {
+ SteamWorksGSDetours():Component("SteamWorksGSDetours"){}
+ bool IsInstalled() const { return !failDetours; }
+ const char* Diagnostic() const { return "SteamInternal_GameServer_Init: export not found"; }
+};
 struct SteamWorksClientLifecycle:Component { SteamWorksClientLifecycle():Component("SteamWorksClientLifecycle"){} void FinalizeStoppedHost(){events.push_back("finalize-stopped-host");} void GameServerStarted(){} };
 COMPONENT(SteamWorksGSHooks);
 COMPONENT(SteamWorksGCHooks);
@@ -77,7 +81,8 @@ int main() {
  Check(std::string(error).find("HTTP handle type")!=std::string::npos && g_SteamWorks.pSWHTTP==nullptr && g_SteamWorks.pSWGameData==nullptr,"partial load rolls back with diagnostic");
  auto failed=events;g_SteamWorks.SDK_OnUnload();Check(events==failed,"failed load can be unloaded again");
  failHTTPType=false;failDetours=true;events.clear();
- Check(!g_SteamWorks.SDK_OnLoad(error,sizeof(error),false) && std::string(error).find("lifecycle detours")!=std::string::npos,"missing lifecycle observer prevents unsafe partial load");
+ Check(!g_SteamWorks.SDK_OnLoad(error,sizeof(error),false),"missing lifecycle observer prevents unsafe partial load");
+ Check(std::string(error)=="SteamInternal_GameServer_Init: export not found","load error preserves observer diagnostic");
  Check(g_SteamWorks.pGSHooks==nullptr && g_SteamWorks.pGCHooks==nullptr && g_SteamWorks.pSWForward==nullptr && g_SteamWorks.pGSDetours==nullptr,"observer failure leaves no hooks/subscriptions/resources");
  for(const auto& event:events)Check(event!="create-SteamWorksGSHooks" && event!="create-SteamWorksGCHooks" && event!="create-SteamWorksForwards","dependent consumers never created before observer succeeds");
  failDetours=false;failStats=true;

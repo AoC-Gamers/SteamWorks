@@ -28,7 +28,14 @@ int main()
    SteamWorksGSDetours owner;
    Require(owner.IsInstalled()==success,"readiness requires complete verified pair");
    Require(detourState.enables==(success?2:0),"no partially enabled pair");
-   Require(detourState.errors.size()==(success?0u:1u),"one diagnostic on failure");
+   const size_t expectedErrors = success ? 0u : (scenario == 8 || scenario == 13 ? 2u : 1u);
+   Require(detourState.errors.size() == expectedErrors, "diagnostic for each failed binding");
+   if (scenario == 13) {
+    Require(detourState.console.size() == 2, "both missing exports reach the console");
+    Require(std::string(owner.Diagnostic()).find("SteamInternal_GameServer_Init") != std::string::npos, "first missing export remains in the load error");
+    Require(detourState.console[0].find("SteamInternal_GameServer_Init") != std::string::npos, "init export named");
+    Require(detourState.console[1].find("SteamGameServer_Shutdown") != std::string::npos, "shutdown export named");
+   }
    Require(detourState.live==(success?2:0),"partial failure rolls back patches");
    if(scenario==7)Require(detourState.libraryOpens==0,"missing resolver stops before opening module");
    if(scenario==8)Require(detourState.creates==0,"unverified address rejected before creating patch");

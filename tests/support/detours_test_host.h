@@ -53,6 +53,7 @@ struct DetourState
 	int originalShutdownCalls = 0;
 	std::vector<std::string> events;
 	std::vector<std::string> errors;
+	std::vector<std::string> console;
 } detourState;
 
 static void Require(bool condition, const char* message)
@@ -126,6 +127,13 @@ struct SourceModHost
 } sourceModHost;
 auto* g_pSM = &sourceModHost;
 void* myself = nullptr;
+
+inline void META_CONPRINTF(const char* format, const char* message)
+{
+	char line[512];
+	std::snprintf(line, sizeof(line), format, message);
+	detourState.console.emplace_back(line);
+}
 
 struct GameServer
 {

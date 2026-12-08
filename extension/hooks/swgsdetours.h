@@ -29,11 +29,15 @@ public:
 	SteamWorksGSDetours();
 	~SteamWorksGSDetours();
 	void Shutdown();
+	const char* Diagnostic() const { return m_diagnostic; }
 	bool IsInstalled() const { return m_initCall.IsInstalled() && m_pShutdownDetour != nullptr; }
 	SteamWorksGSDetours(const SteamWorksGSDetours&) = delete;
 	SteamWorksGSDetours& operator=(const SteamWorksGSDetours&) = delete;
 
 private:
+	void ReportLifecycleBindingFailure(const char* key, const char* reason);
+
+	char m_diagnostic[384]{};
 	ILibrary* m_library = nullptr;
 	steamworks::InitCallSite m_initCall;
 	CDetour *m_pShutdownDetour = nullptr;
