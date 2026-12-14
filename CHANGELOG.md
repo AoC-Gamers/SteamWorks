@@ -27,6 +27,8 @@
 
 - **Ciclo de vida Steam:** la extensión reconoce también el motor dedicado
   Linux x86 del build de Steam 26770943.
+- **Diagnóstico.** La consola identifica el export de ciclo de vida Steam que
+  falta o difiere del perfil verificado.
 - **Stats:** los lectores conservan sus parámetros de salida si Steam devuelve
   un error. `SteamWorks_RequestStats*` usa el AppID real del juego. Los plugins
   que pasaban un universo en ese argumento deben sustituirlo por el AppID.
@@ -36,8 +38,10 @@
   es cero.
 - **Autenticación:** el enlace de `BeginAuthSession` usa la interfaz
   `SteamGameServer014` y el forward conserva los bytes del ticket y su longitud.
+  Los forwards de validación solo se emiten cuando Steam aprueba al cliente.
 - **Servidor:** la consulta de IP pública rechaza direcciones que no son IPv4 o
-  que todavía no están disponibles.
+  que todavía no están disponibles. El inicio de sesión anónimo se conserva
+  cuando `SteamWorks_TokenRequested` termina sin un token utilizable.
 - **HTTP:** los callbacks de streaming reciben el contexto completo de 64 bits
   y solo se registran cuando el envío tiene éxito. La lectura textual conserva
   las salidas si falla la copia del cuerpo.
@@ -46,7 +50,8 @@
   compatibilidad y depende del soporte del juego y del contexto Steam.
 - **Inicialización y cierre:** se evita la carga duplicada por nombre físico,
   se conservan los hooks de SourceTVSupport durante la reinicialización y se
-  corrige un fallo al salir de SRCDS x86.
+  corrige un fallo al salir de SRCDS x86. Se verifica la activación del hook de
+  apagado y se conservan sus recursos si falla la retirada.
 - **Gamedata:** los ajustes de interfaces de matchmaking y Game Coordinator
   se aplican al resolver sus versiones.
 

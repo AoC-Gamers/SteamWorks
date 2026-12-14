@@ -80,13 +80,27 @@ void SteamWorksGSHooks::LogOnAnonymous(void)
 		RETURN_META(MRES_IGNORED);
 	}
 
-	char pToken[256];
-	pToken[0] = '\0';
-	pTokenRequestedForward->PushStringEx(pToken, sizeof(pToken), SM_PARAM_STRING_UTF8 | SM_PARAM_STRING_COPY, SM_PARAM_COPYBACK);
-	pTokenRequestedForward->PushCell(sizeof(pToken));
-	pTokenRequestedForward->Execute(nullptr);
+	char token[256]{};
+	if (pTokenRequestedForward->PushStringEx(token, sizeof(token), SM_PARAM_STRING_UTF8 | SM_PARAM_STRING_COPY, SM_PARAM_COPYBACK) != SP_ERROR_NONE ||
+		pTokenRequestedForward->PushCell(sizeof(token)) != SP_ERROR_NONE)
+	{
+		pTokenRequestedForward->Cancel();
+		RETURN_META(MRES_IGNORED);
+	}
+	// ET_Ignore writes zero only if at least one receiver ran successfully.
+	cell_t forwardResult = -1;
+	const int error = pTokenRequestedForward->Execute(&forwardResult);
+	if (!m_enabled || m_target != pGameServer || m_generation != generation)
+	{
+		RETURN_META(MRES_SUPERCEDE);
+	}
+	if (error != SP_ERROR_NONE || forwardResult != 0 || token[0] == '\0')
+	{
+		RETURN_META(MRES_IGNORED);
+	}
 
-	if (m_enabled && m_target == pGameServer && m_generation == generation) { pGameServer->LogOn(pToken); }
+	token[sizeof(token) - 1] = '\0';
+	pGameServer->LogOn(token);
 	RETURN_META(MRES_SUPERCEDE);
 }
 

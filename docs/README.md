@@ -9,6 +9,7 @@ locales y observaciones de runtime; no extiende aceptación a otros binarios.
 | Compilación | [Build](build/README.md), [dependencias](build/dependencies.md), [CI](build/ci.md), [SonarQube](build/sonar.md) |
 | Arquitectura | [Responsabilidades](architecture/README.md), [frontera tipada](architecture/typed-boundary.md) |
 | Runtime | [Interfaces](runtime/interfaces.md), [ciclo de vida](runtime/lifecycle.md), [compatibilidad](runtime/compatibility.md) |
+| Enlaces de Steam | [Diagnóstico de exports y perfiles binarios](runtime/bindings.md) |
 | Autenticación | [Contrato](authentication/README.md), [adaptador 014](authentication/gameserver-014.md) |
 | Identidad | [AccountID y SteamID](identity/README.md) |
 | Servidor | [Estado, metadata e IPv4](server/README.md) |

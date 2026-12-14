@@ -24,6 +24,13 @@ Autenticación, stats, HTTP y GC tienen contratos propios en sus capítulos.
 Las funciones de red expuestas siguen la interfaz legacy permitida por el registro,
 no implican soporte de cualquier API Networking moderna.
 
+El hook de `LogOnAnonymous` ejecuta `SteamWorks_TokenRequested` si hay plugins
+suscritos. Cambia a `LogOn(token)` cuando el forward se ejecuta correctamente
+y devuelve un token no vacío. Si el despacho falla, ningún plugin completa
+el forward o el buffer queda vacío, el motor conserva su inicio de sesión
+anónimo. Si cambia la generación de Steam durante el forward, se descarta esa
+llamada pendiente.
+
 El [include público](https://github.com/AoC-Gamers/SteamWorks/blob/295e274de754fb65835188f115a2fd4dd917e289/scripting/include/steamworks.inc) y
 [los natives de servidor](https://github.com/AoC-Gamers/SteamWorks/blob/295e274de754fb65835188f115a2fd4dd917e289/extension/natives/gsnatives.cpp) son la referencia exacta de
 firmas; no se agregan operaciones a partir de nombres de interfaz.

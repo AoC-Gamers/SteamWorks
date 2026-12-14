@@ -33,7 +33,7 @@ struct IForward {
  unsigned GetFunctionCount(){return receivers;}
  int PushCell(cell_t value){cells.push_back(value);return 0;}
  int PushArray(cell_t* data,unsigned count,int flags){Check(flags==0,"ticket remains no-copyback");array.assign(data,data+count);return 0;}
- void PushStringEx(char*,size_t,int,int){}
+ int PushStringEx(char*,size_t,int,int){return SP_ERROR_NONE;}
  void Cancel(){cells.clear();}
  int Execute(cell_t*){++dispatches;if(action)action();return 0;}
 };

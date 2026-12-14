@@ -37,7 +37,7 @@ bool SteamWorks::SDK_OnLoad(char* error, size_t maxlength, bool late)
 	
 	pGSDetours = new SteamWorksGSDetours;
 	if (!pGSDetours->IsInstalled()) {
-		std::snprintf(error, maxlength, "Steam runtime lifecycle detours unavailable; see error log");
+		std::snprintf(error, maxlength, "%s", pGSDetours->Diagnostic());
 		SDK_OnUnload();
 		return false;
 	}
@@ -93,17 +93,35 @@ void SteamWorks::RuntimeStopped()
  if (pSWStats != nullptr) { pSWStats->Stop(); }
  if (pSWHTTP != nullptr) { pSWHTTP->StopRuntime(); }
  if (pSWGameServer != nullptr) { pSWGameServer->Reset(); }
+ steamworks::debug::Log(steamworks::debug::Lifecycle, "runtime_stop_end");
 }
 
 void SteamWorks::RuntimeStarted()
 {
  if (m_unloading) { return; }
+ steamworks::debug::Log(steamworks::debug::Lifecycle, "runtime_start_begin");
  if (pClientLifecycle != nullptr) { pClientLifecycle->GameServerStarted(); }
  steamworks::debug::Log(steamworks::debug::Lifecycle, "runtime_start");
  m_runtimeAvailable = true;
- if (pSWHTTP != nullptr) { pSWHTTP->StartRuntime(); }
- if (pSWStats != nullptr) { pSWStats->Start(); }
- if (pSWForward != nullptr) { pSWForward->Start(); }
- if (pGSHooks != nullptr) { pGSHooks->Start(); }
- if (pGCHooks != nullptr) { pGCHooks->Start(); }
+ if (pSWHTTP != nullptr) {
+  pSWHTTP->StartRuntime();
+  steamworks::debug::Log(steamworks::debug::Lifecycle, "consumer_started", "component=http");
+ }
+ if (pSWStats != nullptr) {
+  pSWStats->Start();
+  steamworks::debug::Log(steamworks::debug::Lifecycle, "consumer_started", "component=stats");
+ }
+ if (pSWForward != nullptr) {
+  pSWForward->Start();
+  steamworks::debug::Log(steamworks::debug::Lifecycle, "consumer_started", "component=forwards");
+ }
+ if (pGSHooks != nullptr) {
+  pGSHooks->Start();
+  steamworks::debug::Log(steamworks::debug::Lifecycle, "consumer_started", "component=gameserver");
+ }
+ if (pGCHooks != nullptr) {
+  pGCHooks->Start();
+  steamworks::debug::Log(steamworks::debug::Lifecycle, "consumer_started", "component=gc");
+ }
+ steamworks::debug::Log(steamworks::debug::Lifecycle, "runtime_start_end");
 }

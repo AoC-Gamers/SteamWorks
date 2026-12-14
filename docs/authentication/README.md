@@ -17,10 +17,11 @@ celdas. La prueba con VM real comprueba el marshalling y la agregación del forw
 un host simulado por sí solo no reproduce las reglas de SourceMod.
 
 Los forwards de validación `SW_OnValidateClient` y `SteamWorks_OnValidateClient`
-conservan su contrato legacy/actual y el orden propietario/cliente. Observar una
-solicitud no es autorización final: el resultado llega después por Steam y debe
-pertenecer a la generación vigente. Detenerse durante un despacho suprime los
-siguientes consumidores que ya no sean válidos.
+conservan el orden propietario/cliente. Se emiten al recibir `GSClientApprove_t`
+o un `ValidateAuthTicketResponse_t` con resultado `k_EAuthSessionResponseOK`.
+La solicitud de autenticación se observa antes de que Steam tome esa decisión.
+Si la generación cambia durante el despacho del forward histórico, se omite
+el despacho del forward actual para ese evento.
 
 Consulta el [adaptador 014](gameserver-014.md), el [debug](../diagnostics/README.md)
 y la [identidad](../identity/README.md). Los tests de binding usan SourceHook

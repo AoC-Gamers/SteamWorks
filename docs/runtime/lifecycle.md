@@ -1,14 +1,22 @@
 # Ciclo de vida y propiedad
 
-Inicialización solo instala hooks después de resolver interfaces y completar
-los detours necesarios. La creación y habilitación de cada detour se comprueba;
-un fallo revierte la pareja parcial y evita hooks dependientes. Una capacidad
-opcional ausente puede reintentarse desde un frame hook sin duplicar registros.
+La inicialización solo instala hooks después de resolver interfaces y completar
+los detours necesarios. La creación y activación se comprueban. Si falla la
+activación del hook de apagado, se retira el observador de init y se rechaza
+la carga de la extensión. Una capacidad opcional ausente puede reintentarse
+desde un frame hook sin duplicar registros.
 
 El detour de init convive con SourceTVSupport y otros consumidores: debe observar
 la llamada final y su resultado sin reemplazar una cadena ajena ni restaurar
 bytes que ya no le pertenecen. La coexistencia no autoriza enganchar una ruta
 sin identidad y prototipo comprobados.
+
+La retirada comprueba que la extensión siga siendo dueña de los bytes que
+escribió y que pueda restaurarlos. Si falla la restauración, los recursos del
+hook y la referencia a la biblioteca Steam siguen disponibles para reintentar
+la retirada. Si el fallo persiste al descargar la extensión, el proceso se
+detiene para evitar que el motor salte a código descargado mediante un hook
+que siga activo.
 
 Al detenerse, se invalida la generación, se retiran frame hooks y hooks por sus
 IDs, se cancelan call results/callbacks y se liberan forwards y requests propios.

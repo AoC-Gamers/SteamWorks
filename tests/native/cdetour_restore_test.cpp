@@ -37,5 +37,23 @@ int main()
 		Check(restore.bytes == 99, "rejection preserves backup length");
 		for (unsigned char byte : restore.patch) { Check(byte == 0xa5, "rejection preserves backup bytes"); }
 	}
-	std::printf("PASS: %d CDetour backup bounds checks (production helper, no live patching)\n", checks);
+	const long pageSize = sysconf(_SC_PAGESIZE);
+	Check(pageSize > 0, "system page size available");
+	const size_t size = static_cast<size_t>(pageSize);
+	void* mapping = mmap(nullptr, 2 * size, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	Check(mapping != MAP_FAILED, "two read-only test pages available");
+	auto* first = static_cast<unsigned char*>(mapping);
+	auto* boundary = first + size - 1;
+	patch_t patch;
+	patch.bytes = 2;
+	patch.patch[0] = 0x41;
+	patch.patch[1] = 0x42;
+	Check(ApplyPatch(boundary, patch), "checked write makes the entire cross-page range writable");
+	Check(boundary[0] == 0x41 && boundary[1] == 0x42, "both sides of the page boundary are written");
+	Check(munmap(first + size, size) == 0, "trailing page removed to force protection failure");
+	patch.patch[0] = 0x43;
+	Check(!ApplyPatch(boundary, patch), "page protection failure is reported");
+	Check(*boundary == 0x41, "failure leaves even the accessible byte untouched");
+	Check(munmap(first, size) == 0, "remaining page released");
+	std::printf("PASS: %d CDetour backup and checked-write assertions (production helpers, isolated memory)\n", checks);
 }
