@@ -13,6 +13,8 @@ struct Backend {
  bool (*enabled)(Category) = nullptr;
  void (*write)(Category, const char*, const char*, va_list) = nullptr;
 };
+// Identifies the current init attempt, including attempts before tracing was enabled.
+inline unsigned& LifecycleCycle() { static unsigned cycle = 0; return cycle; }
 inline Backend& GetBackend() { static Backend backend; return backend; }
 inline void Initialize() { if (GetBackend().initialize) GetBackend().initialize(); }
 inline void Shutdown() { if (GetBackend().shutdown) GetBackend().shutdown(); }

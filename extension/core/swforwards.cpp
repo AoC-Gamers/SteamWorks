@@ -105,6 +105,8 @@ void SteamWorksForwards::OnValidateTicket(ValidateAuthTicketResponse_t *pTicket)
 void SteamWorksForwards::OnSteamServersConnected(SteamServersConnected_t *pResponse)
 {
 	(void)pResponse;
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_connected", "running=%d generation=%llu",
+		m_running ? 1 : 0, static_cast<unsigned long long>(m_generation));
 	if (!m_running || pSteamServersConnectedForward == nullptr || pSteamServersConnectedForward->GetFunctionCount() == 0) {
 		return;
 	}
@@ -114,11 +116,16 @@ void SteamWorksForwards::OnSteamServersConnected(SteamServersConnected_t *pRespo
 
 void SteamWorksForwards::OnSteamServersConnectFailure(SteamServerConnectFailure_t *pResponse)
 {
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_connect_failed", "running=%d generation=%llu result=%d retry=%d",
+		m_running ? 1 : 0, static_cast<unsigned long long>(m_generation), static_cast<int>(pResponse->m_eResult),
+		pResponse->m_bStillRetrying ? 1 : 0);
 	ExecuteSteamServerResultForward(pSteamServersConnectFailureForward, pResponse->m_eResult);
 }
 
 void SteamWorksForwards::OnSteamServersDisconnected(SteamServersDisconnected_t *pResponse)
 {
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_disconnected", "running=%d generation=%llu result=%d",
+		m_running ? 1 : 0, static_cast<unsigned long long>(m_generation), static_cast<int>(pResponse->m_eResult));
 	ExecuteSteamServerResultForward(pSteamServersDisconnectedForward, pResponse->m_eResult);
 }
 

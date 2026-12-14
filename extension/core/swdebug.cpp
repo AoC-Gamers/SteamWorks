@@ -1,3 +1,4 @@
+#include <chrono>
 #include "../extension.h"
 #include "swdebug.h"
 #include "swdebuglog.h"
@@ -12,6 +13,7 @@ ICvar* g_pCVar = nullptr;
 namespace {
 steamworks::debug::DebugLog debugLog;
 bool ready = false;
+long long sessionUs = 0;
 void DebugChanged(IConVar*, const char*, float);
 void InitializeLog();
 void ShutdownLog();
@@ -60,6 +62,9 @@ namespace {
 using namespace steamworks::debug;
 void InitializeLog() {
  char path[1024]; g_pSM->BuildPath(Path_SM, path, sizeof(path), "logs/steamworks");
+ sessionUs = std::chrono::duration_cast<std::chrono::microseconds>(
+     std::chrono::system_clock::now().time_since_epoch()).count();
+ LifecycleCycle() = 0;
  debugLog.Initialize(path, MakeDirectory, ReportError); ready = true;
  debugLog.SetMask(static_cast<unsigned>(debugMask.GetInt()));
 }
@@ -69,6 +74,16 @@ void WriteLog(Category category, const char* event, const char* format, va_list 
  char details[512];
  std::vsnprintf(details, sizeof(details), format, args);
  const char* name = category == Lifecycle ? "lifecycle" : category == Interfaces ? "interfaces" : category == Hooks ? "hooks" : "auth";
+ if (category == Lifecycle) {
+  using namespace std::chrono;
+  const long long monoUs = duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
+  const long long unixMs = duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+  char trace[704];
+  std::snprintf(trace, sizeof(trace), "session=%lld cycle=%u unix_ms=%lld mono_us=%lld %s",
+                sessionUs, LifecycleCycle(), unixMs, monoUs, details);
+  debugLog.Write(category, name, event, trace);
+  return;
+ }
  debugLog.Write(category, name, event, details);
 }
 }

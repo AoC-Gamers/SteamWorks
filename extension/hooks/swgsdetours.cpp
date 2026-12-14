@@ -17,6 +17,7 @@
 */
 
 #include "swgsdetours.h"
+#include "../core/swdebug.h"
 #include "../core/swlifecycleprofile.h"
 
 #include <cstdio>
@@ -42,18 +43,26 @@ void SteamWorksGSDetours::ReportLifecycleBindingFailure(const char* key, const c
 
 DETOUR_DECL_STATIC0(SteamAPIShutdown, void)
 {
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "shutdown_begin");
 	g_SteamWorks.RuntimeStopped();
 	g_pSM->LogMessage(myself, "Steam lifecycle shutdown observed: consumers stopped");
 
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_shutdown_call");
 	DETOUR_STATIC_CALL(SteamAPIShutdown)(); /* We're not a monster. */
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_shutdown_return");
 	if (g_SteamWorks.pClientLifecycle != nullptr) { g_SteamWorks.pClientLifecycle->GameServerStopped(); }
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "shutdown_end");
 }
 
 DETOUR_DECL_STATIC6(SteamGameServer_InitLegacyDetour, bool, uint32, unIP, uint16, usSteamPort, uint16, usGamePort, uint16, usQueryPort, EServerMode, eServerMode, const char *, pchVersionString)
 {
+	++steamworks::debug::LifecycleCycle();
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_init_call");
 	bool bRet = DETOUR_STATIC_CALL(SteamGameServer_InitLegacyDetour)(unIP, usSteamPort, usGamePort, usQueryPort, eServerMode, pchVersionString);
 	
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "steam_init_return", "result=%d", bRet ? 1 : 0);
 	if (bRet) { g_SteamWorks.RuntimeStarted(); }
+	steamworks::debug::Log(steamworks::debug::Lifecycle, "init_end", "result=%d", bRet ? 1 : 0);
 	g_pSM->LogMessage(myself, "Steam lifecycle init observed: result=%d", bRet ? 1 : 0);
 
 	return bRet;

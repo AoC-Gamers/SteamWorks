@@ -20,6 +20,13 @@ struct ForwardSystem {
 } forwardSystem;
 auto* forwards=&forwardSystem;
 #include "../../extension/core/swforwards.cpp"
+std::vector<std::string> trace;
+bool LifecycleOnly(steamworks::debug::Category category) { return category == steamworks::debug::Lifecycle; }
+void CaptureLifecycle(steamworks::debug::Category, const char* event, const char* format, va_list args) {
+ char details[192];
+ std::vsnprintf(details, sizeof(details), format, args);
+ trace.emplace_back(std::string(event) + " " + details);
+}
 int checks=0;
 void Check(bool ok,const char* why) { ++checks;if(!ok){std::fprintf(stderr,"FAIL: %s\n",why);std::exit(1);} }
 int main() {
@@ -36,13 +43,21 @@ int main() {
   int unregistrations=steamCallbacks.unregistrations;owner.Stop();Check(steamCallbacks.unregistrations==unregistrations,"repeated stop idempotent");
   owner.NotifyPawnValidateClient(3,4);Check(legacy->executions==2 && modern->executions==1,"direct late dispatch suppressed while stopped");
   legacy->action={};owner.Start();Check(steamCallbacks.callbacks.size()==6,"restart restores exactly one subscription each");
+  steamworks::debug::GetBackend() = {nullptr, nullptr, LifecycleOnly, CaptureLifecycle};
   auto* connected=forwards->owned["SteamWorks_SteamServersConnected"];SteamServersConnected_t success={};DeliverCallback(success);
   Check(connected->executions==1 && connected->cells.empty(),"connected callback retains zero arguments");
-  auto* failure=forwards->owned["SteamWorks_SteamServersConnectFailure"];SteamServerConnectFailure_t fail={};fail.m_eResult=k_EResultFail;DeliverCallback(fail);
+  auto* failure=forwards->owned["SteamWorks_SteamServersConnectFailure"];SteamServerConnectFailure_t fail={};fail.m_eResult=k_EResultFail;fail.m_bStillRetrying=true;DeliverCallback(fail);
   Check(failure->cells==std::vector<cell_t>{k_EResultFail},"failure forward retains result");
   connected->consumers=0;DeliverCallback(success);Check(connected->executions==1,"zero consumers skipped");
   auto* disconnected=forwards->owned["SteamWorks_SteamServersDisconnected"];SteamServersDisconnected_t lost={};lost.m_eResult=k_EResultNoConnection;DeliverCallback(lost);
   Check(disconnected->cells==std::vector<cell_t>{k_EResultNoConnection} && steamCallbacks.callbacks.size()==6,"network disconnect does not destroy integration");
+  steamworks::debug::GetBackend() = {};
+  Check(trace == std::vector<std::string>{
+    "steam_connected running=1 generation=1",
+    "steam_connect_failed running=1 generation=1 result=2 retry=1",
+    "steam_connected running=1 generation=1",
+    "steam_disconnected running=1 generation=1 result=3"},
+    "trace records SDK callbacks even without a Pawn receiver");
   GSClientGroupStatus_t group={};group.m_SteamIDUser=approve.m_OwnerSteamID;group.m_SteamIDGroup=approve.m_SteamID;group.m_bMember=true;group.m_bOfficer=false;DeliverCallback(group);
   Check(forwards->owned["SteamWorks_OnClientGroupStatus"]->cells==std::vector<cell_t>{1,2,1,0},"group forward retains four arguments");
   int modernCalls=modern->executions;legacy->action=[&]{owner.Stop();owner.Start();};DeliverCallback(approve);
