@@ -70,9 +70,9 @@ DETOUR_DECL_STATIC6(SteamGameServer_InitLegacyDetour, bool, uint32, unIP, uint16
 
 SteamWorksGSDetours::SteamWorksGSDetours()
 {
-	const char* profileId = steamworks::VerifiedLifecycleProfileId();
-	if (profileId == nullptr) {
-		ReportLifecycleBindingFailure("engine/Steam binary profile", "no verified binary profile");
+	const char* moduleLabel = steamworks::LifecycleModuleLabel();
+	if (moduleLabel == nullptr) {
+		ReportLifecycleBindingFailure("engine/Steam modules", "expected one engine_srv.so and one libsteam_api.so on Linux x86");
 		return;
 	}
 	if (g_SteamWorks.pSWGameServer == nullptr) {
@@ -100,9 +100,9 @@ SteamWorksGSDetours::SteamWorksGSDetours()
 	const bool shutdownMatches = steamworks::IsVerifiedLifecycleAddress(pSteamShutdownAddress, steamworks::LifecycleEntry::Shutdown);
 	if (!initCall || !shutdownMatches) {
 		if (!initCall)
-			ReportLifecycleBindingFailure(steamworks::LifecycleInitSymbol, "callsite or provider differs from verified binary profile");
+			ReportLifecycleBindingFailure(steamworks::LifecycleInitSymbol, "expected a unique compatible engine call to the loaded Steam export");
 		if (!shutdownMatches)
-			ReportLifecycleBindingFailure(steamworks::LifecycleShutdownSymbol, "address or prologue differs from verified binary profile");
+			ReportLifecycleBindingFailure(steamworks::LifecycleShutdownSymbol, "unexpected export owner, address or shutdown prologue");
 		Shutdown();
 		return;
 	}
@@ -139,7 +139,9 @@ SteamWorksGSDetours::SteamWorksGSDetours()
 		Shutdown();
 		return;
 	}
-	g_pSM->LogMessage(myself, "Steam lifecycle profile installed: %s", profileId);
+	if (std::strcmp(moduleLabel, "linux-x86-unrecognized-build") == 0)
+		META_CONPRINTF("[SteamWorks] %s\n", "Unrecognized build. Lifecycle bindings passed compatibility checks. Verify Steam initialization and shutdown.");
+	g_pSM->LogMessage(myself, "Steam lifecycle profile installed: %s", moduleLabel);
 }
 
 SteamWorksGSDetours::~SteamWorksGSDetours()

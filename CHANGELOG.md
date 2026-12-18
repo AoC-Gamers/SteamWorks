@@ -25,10 +25,10 @@
 
 ### Corregido
 
-- **Ciclo de vida Steam:** la extensión reconoce también el motor dedicado
-  Linux x86 del build de Steam 26770943.
-- **Diagnóstico.** La consola identifica el export de ciclo de vida Steam que
-  falta o difiere del perfil verificado.
+- En Linux x86, SteamWorks acepta actualizaciones del motor y Steam API que
+  conservan los enlaces de inicio y cierre compatibles. Los identificadores de
+  compilación se usan para diagnóstico. La consola identifica los enlaces
+  ausentes o incompatibles y avisa si la combinación es nueva.
 - **Stats:** los lectores conservan sus parámetros de salida si Steam devuelve
   un error. `SteamWorks_RequestStats*` usa el AppID real del juego. Los plugins
   que pasaban un universo en ese argumento deben sustituirlo por el AppID.

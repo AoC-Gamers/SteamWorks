@@ -1,9 +1,13 @@
 # Compatibilidad y alcance
 
-El entorno runtime acreditado es L4D2 dedicado Linux x86 con SourceMod/Metamod y
-los módulos identificados por los perfiles nativos de los builds de Steam
-`23990100` y `26770943`. Ambos perfiles requieren el mismo `libsteam_api.so`
-verificado y la llamada de inicialización propia de cada motor. Windows dispone de compilación
+SteamWorks verifica los [enlaces del ciclo de vida](bindings.md) al cargar en
+L4D2 dedicado Linux x86 con SourceMod y Metamod. Los builds de Steam
+`23990100` y `26770943` son referencias históricas. Sus identificadores y
+direcciones documentan las pruebas originales. La carga depende de los
+módulos, los exports y las llamadas compatibles que el proceso tiene en memoria.
+El SDK de compilación sigue fijado en 1.55.
+
+Windows dispone de compilación
 y controles offline, pero no de aceptación SRCDS equivalente. Los sondeos x64
 históricos no acreditan el motor x86. Un perfil JSON documental no habilita ABI.
 
