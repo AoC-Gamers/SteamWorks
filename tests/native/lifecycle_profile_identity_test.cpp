@@ -7,22 +7,22 @@ static void Check(bool ok,const char* reason) { ++checks;if(!ok){std::fprintf(st
 int main()
 {
  using namespace steamworks;
- Check(SelectLifecycleProfile(true,LifecycleEngineBuildId,LifecycleSteamBuildId,1,1),"identified Linux x86 pair allowed");
- Check(SelectLifecycleProfile(true,LifecycleEngineBuildId26770943,LifecycleSteamBuildId,1,1),"updated Linux x86 pair allowed");
- Check(!SelectLifecycleProfile(false,LifecycleEngineBuildId,LifecycleSteamBuildId,1,1),"Windows or other architecture rejected");
+ Check(FindReferenceProfile(true,LifecycleEngineBuildId,LifecycleSteamBuildId,1,1),"identified Linux x86 pair recognized");
+ Check(FindReferenceProfile(true,LifecycleEngineBuildId26770943,LifecycleSteamBuildId,1,1),"updated Linux x86 pair recognized");
+ Check(!FindReferenceProfile(false,LifecycleEngineBuildId,LifecycleSteamBuildId,1,1),"Windows or other architecture rejected");
  for(size_t n : {size_t(0),size_t(2),size_t(3)}) {
-  Check(!SelectLifecycleProfile(true,LifecycleEngineBuildId,LifecycleSteamBuildId,n,1),"missing/ambiguous engine rejected");
-  Check(!SelectLifecycleProfile(true,LifecycleEngineBuildId,LifecycleSteamBuildId,1,n),"missing/ambiguous provider rejected");
+  Check(!FindReferenceProfile(true,LifecycleEngineBuildId,LifecycleSteamBuildId,n,1),"missing/ambiguous engine rejected");
+  Check(!FindReferenceProfile(true,LifecycleEngineBuildId,LifecycleSteamBuildId,1,n),"missing/ambiguous provider rejected");
  }
  for(const char* changed : {"","unknown","b152439170af081a0d31fc357364a4cd4caa56ab"}) {
-  Check(!SelectLifecycleProfile(true,changed,LifecycleSteamBuildId,1,1),"unknown engine fingerprint rejected");
-  Check(!SelectLifecycleProfile(true,LifecycleEngineBuildId,changed,1,1),"unknown provider fingerprint rejected");
+  Check(!FindReferenceProfile(true,changed,LifecycleSteamBuildId,1,1),"unknown engine fingerprint cannot claim reference label");
+  Check(!FindReferenceProfile(true,LifecycleEngineBuildId,changed,1,1),"unknown provider fingerprint cannot claim reference label");
  }
- Check(!SelectLifecycleProfile(true,nullptr,LifecycleSteamBuildId,1,1),"null engine identity rejected");
- Check(!SelectLifecycleProfile(true,LifecycleEngineBuildId,nullptr,1,1),"null provider identity rejected");
+ Check(!FindReferenceProfile(true,nullptr,LifecycleSteamBuildId,1,1),"null engine identity rejected");
+ Check(!FindReferenceProfile(true,LifecycleEngineBuildId,nullptr,1,1),"null provider identity rejected");
  Check(!IsVerifiedLifecycleAddress(nullptr,LifecycleEntry::Init),"no address without matching live modules");
  Check(VerifiedLifecycleInitCall(nullptr)==nullptr,"no engine call admission without matching live modules");
- Check(!VerifiedLifecycleProfileId(),"test process cannot impersonate identified game");
+ Check(!LifecycleModuleLabel(),"test process cannot impersonate identified game");
 #if defined(__linux__) && defined(__i386__)
  alignas(4) unsigned char memory[64]={};
  ElfW(Phdr) ph[2]={};ph[0].p_type=PT_LOAD;ph[0].p_memsz=sizeof(memory);ph[0].p_flags=PF_R;

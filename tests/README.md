@@ -19,6 +19,12 @@ requiere utilidades ELF/PE; no carga un juego. Con flags sin `-m32` su ejecució
 de instrucciones x86 se omite explícitamente; la integración predeterminada usa
 `-m32` y debe ejecutarla. La falta de una dependencia obligatoria es un error.
 
+`make test-init-coexistence` comprueba la llamada del motor con módulos ELF
+simulados, direcciones desplazadas, identificadores nuevos o ausentes y una
+entrada de inicio compartida. Rechaza tablas truncadas, llamadas ambiguas,
+exports ajenos y prólogos de cierre incompatibles. `make test-binary-evidence`
+sigue contrastando las direcciones originales de las muestras históricas.
+
 ## Estructura
 
 `tests/` reúne las fuentes y las herramientas de prueba:
